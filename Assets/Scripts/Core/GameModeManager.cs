@@ -23,6 +23,8 @@ public class GameModeManager : MonoBehaviour
     [SerializeField] private Outline vrOutline;
     [SerializeField] private Outline phoneOutline;
 
+    [SerializeField] private FarmModeController farmModeController;
+
     public GameMode SelectedMode { get; private set; } = GameMode.Phone;
 
     private void Start()
@@ -44,11 +46,15 @@ public class GameModeManager : MonoBehaviour
         UnityEngine.Debug.Log("Selected mode: " + mode);
     }
 
-    private void StartGame()
+private void StartGame()
+{
+    if (SelectedMode == GameMode.VR)
     {
-        UnityEngine.Debug.Log("Starting Little Farm in " + SelectedMode + " mode");
-        mainMenuPanel.SetActive(false);
-
-        // Next: initialize the selected camera and controls.
+        farmModeController.StartVRMode();
     }
+    else
+    {
+        farmModeController.StartPhoneMode();
+    }
+}
 }
