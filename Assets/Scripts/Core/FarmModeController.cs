@@ -11,10 +11,10 @@ public class FarmModeController : MonoBehaviour
     [SerializeField] private PhoneMovement phoneMovement;
     [SerializeField] private GameObject phoneControlsCanvas;
 
-[Header("Camera controls")]
-[SerializeField] private PhoneLook phoneLook;
-[SerializeField] private CameraController cameraController;
-[SerializeField] private MonoBehaviour reticlePointer;
+    [Header("Camera controls")]
+    [SerializeField] private PhoneLook phoneLook;
+    [SerializeField] private CameraController cameraController;
+    [SerializeField] private GameObject reticleObject;
 
     [Header("Menu")]
     [SerializeField] private GameObject mainMenuPanel;
@@ -26,49 +26,57 @@ public class FarmModeController : MonoBehaviour
     {
         lookToWalk.enabled = false;
         phoneMovement.enabled = false;
-        phoneControlsCanvas.SetActive(false);
 
-phoneLook.enabled = false;
-cameraController.enabled = false;
-reticlePointer.enabled = false;
+        phoneLook.enabled = false;
+        cameraController.enabled = false;
+
+        phoneControlsCanvas.SetActive(false);
+        reticleObject.SetActive(false);
     }
 
     public void StartPhoneMode()
     {
+        if (startingVR)
+            return;
+
         if (vrActive)
             StopVR();
 
+        // Phone movement and camera controls
         lookToWalk.enabled = false;
         phoneMovement.enabled = true;
+
+        phoneLook.enabled = true;
+        cameraController.enabled = false;
+
+        // Phone UI
         phoneControlsCanvas.SetActive(true);
+        reticleObject.SetActive(false);
         mainMenuPanel.SetActive(false);
 
-phoneLook.enabled = true;
-cameraController.enabled = false;
-reticlePointer.enabled = false;
+        Debug.Log("Phone mode started.");
     }
 
     public void StartVRMode()
     {
-        if (startingVR)
+        if (startingVR || vrActive)
             return;
 
 #if UNITY_ANDROID && !UNITY_EDITOR
         StartCoroutine(EnableVR());
 #else
-        // Cardboard XR requires a supported mobile device.
-        UnityEngine.Debug.Log(
-            "VR selected. XR startup can be tested on Android."
-        );
-
+        // Simulate VR head movement with the mouse in Unity Editor.
         lookToWalk.enabled = true;
         phoneMovement.enabled = false;
+
+        phoneLook.enabled = false;
+        cameraController.enabled = true;
+
         phoneControlsCanvas.SetActive(false);
+        reticleObject.SetActive(true);
         mainMenuPanel.SetActive(false);
 
-phoneLook.enabled = false;
-cameraController.enabled = true;
-reticlePointer.enabled = true;
+        Debug.Log("VR simulation started in Unity Editor.");
 #endif
     }
 
@@ -82,7 +90,7 @@ reticlePointer.enabled = true;
 
         if (manager == null)
         {
-            UnityEngine.Debug.LogError("XR Manager not found.");
+            Debug.LogError("XR Manager not found.");
             startingVR = false;
             yield break;
         }
@@ -92,7 +100,7 @@ reticlePointer.enabled = true;
 
         if (manager.activeLoader == null)
         {
-            UnityEngine.Debug.LogError("Cardboard XR failed to initialize.");
+            Debug.LogError("Cardboard XR failed to initialize.");
             startingVR = false;
             yield break;
         }
@@ -102,29 +110,36 @@ reticlePointer.enabled = true;
         if (Api.HasNewDeviceParams())
             Api.ReloadDeviceParams();
 
+        // Cardboard controls the camera on Android.
+        phoneLook.enabled = false;
+        cameraController.enabled = false;
+
+        phoneMovement.enabled = false;
+        lookToWalk.enabled = true;
+
+        phoneControlsCanvas.SetActive(false);
+        reticleObject.SetActive(true);
+        mainMenuPanel.SetActive(false);
+
         vrActive = true;
         startingVR = false;
 
-        lookToWalk.enabled = true;
-        phoneMovement.enabled = false;
-        phoneControlsCanvas.SetActive(false);
-        mainMenuPanel.SetActive(false);
-phoneLook.enabled = false;
-cameraController.enabled = false;
-reticlePointer.enabled = true;
+        Screen.sleepTimeout = SleepTimeout.NeverSleep;
+
+        Debug.Log("Cardboard VR started.");
     }
 #endif
 
     private void Update()
     {
 #if UNITY_ANDROID && !UNITY_EDITOR
-        if (vrActive)
-        {
-            Api.UpdateScreenParams();
+        if (!vrActive)
+            return;
 
-            if (Api.IsGearButtonPressed)
-                Api.ScanDeviceParams();
-        }
+        Api.UpdateScreenParams();
+
+        if (Api.IsGearButtonPressed)
+            Api.ScanDeviceParams();
 #endif
     }
 
@@ -140,5 +155,6 @@ reticlePointer.enabled = true;
         }
 
         vrActive = false;
+        Screen.sleepTimeout = SleepTimeout.SystemSetting;
     }
 }
