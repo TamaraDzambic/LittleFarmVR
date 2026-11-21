@@ -1,0 +1,63 @@
+
+using UnityEngine;
+
+public enum ToolType
+{
+    None,
+    SeedBag,
+    WateringCan,
+    Sickle,
+    CornBag,
+    EggCrate
+}
+
+public class ToolManager : MonoBehaviour
+{
+    [SerializeField] private Transform heldToolAnchor;
+
+    public ToolType CurrentTool { get; private set; } = ToolType.None;
+
+    private ToolPickup currentPickup;
+    private GameObject heldModel;
+
+    public void PickUp(ToolPickup pickup)
+    {
+        if (currentPickup == pickup)
+            return;
+
+        DropTool();
+
+        currentPickup = pickup;
+        CurrentTool = pickup.ToolType;
+
+        pickup.SetPickedUp(true);
+
+        heldModel = Instantiate(
+            pickup.Visual.gameObject,
+            heldToolAnchor
+        );
+
+foreach (Collider col in heldModel.GetComponentsInChildren<Collider>(true))
+{
+    col.enabled = false;
+}
+
+        heldModel.SetActive(true);
+        heldModel.transform.localPosition = Vector3.zero;
+        heldModel.transform.localRotation = Quaternion.identity;
+        heldModel.transform.localScale = pickup.HeldScale;
+    }
+
+    public void DropTool()
+    {
+        if (heldModel != null)
+            Destroy(heldModel);
+
+        if (currentPickup != null)
+            currentPickup.SetPickedUp(false);
+
+        heldModel = null;
+        currentPickup = null;
+        CurrentTool = ToolType.None;
+    }
+}
