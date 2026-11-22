@@ -32,11 +32,14 @@ public class MarketStorage : MonoBehaviour
             case ProductType.Egg:
                 Eggs++;
                 break;
+
+            default:
+                return;
         }
 
-        OnStorageChanged?.Invoke();
-
         Debug.Log($"Added {product} to market storage.");
+
+        OnStorageChanged?.Invoke();
     }
 
     public int GetCount(ProductType product)
@@ -62,7 +65,7 @@ public class MarketStorage : MonoBehaviour
 
     public bool TryRemove(ProductType product)
     {
-        if (GetCount(product) == 0)
+        if (GetCount(product) <= 0)
             return false;
 
         switch (product)
