@@ -18,8 +18,8 @@ public class MarketDropOff : MonoBehaviour
 
     private void TryDeliver(Collider other)
     {
-        CropInventory inventory =
-            other.GetComponentInParent<CropInventory>();
+        ProductInventory inventory =
+            other.GetComponentInParent<ProductInventory>();
 
         if (inventory == null || inventory.Count == 0)
             return;

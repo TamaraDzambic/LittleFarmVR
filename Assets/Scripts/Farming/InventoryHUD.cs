@@ -4,16 +4,17 @@ using UnityEngine.UI;
 
 public class InventoryHUD : MonoBehaviour
 {
-    [SerializeField] private CropInventory inventory;
+    [SerializeField] private ProductInventory inventory;
 
     [Header("Slots")]
     [SerializeField] private GameObject[] slots = new GameObject[3];
     [SerializeField] private Image[] icons = new Image[3];
 
-    [Header("Crop icons")]
+    [Header("Product icons")]
     [SerializeField] private Sprite carrotIcon;
     [SerializeField] private Sprite tomatoIcon;
     [SerializeField] private Sprite onionIcon;
+    [SerializeField] private Sprite eggIcon;
 
     private void OnEnable()
     {
@@ -44,24 +45,26 @@ public class InventoryHUD : MonoBehaviour
 
             if (occupied && i < icons.Length && icons[i] != null)
             {
-                icons[i].sprite =
-                    GetIcon(inventory.Crates[i]);
+                icons[i].sprite = GetIcon(inventory.Products[i]);
             }
         }
     }
 
-    private Sprite GetIcon(CropType crop)
+    private Sprite GetIcon(ProductType product)
     {
-        switch (crop)
+        switch (product)
         {
-            case CropType.Carrot:
+            case ProductType.Carrot:
                 return carrotIcon;
 
-            case CropType.Tomato:
+            case ProductType.Tomato:
                 return tomatoIcon;
 
-            case CropType.Onion:
+            case ProductType.Onion:
                 return onionIcon;
+
+            case ProductType.Egg:
+                return eggIcon;
 
             default:
                 return null;
