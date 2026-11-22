@@ -3,13 +3,6 @@ using System.Collections;
 using TMPro;
 using UnityEngine;
 
-public enum CropType
-{
-    Carrot,
-    Tomato,
-    Onion
-}
-
 public enum CropState
 {
     Empty,
@@ -40,27 +33,20 @@ public class CropPlot : MonoBehaviour
     [SerializeField] private float onionGrowthTime = 20f;
 
     public CropState State { get; private set; } = CropState.Empty;
-    public CropType? PlantedCrop { get; private set; }
+    public ProductType? PlantedCrop { get; private set; }
 
     private ToolManager playerTools;
-private CropInventory playerInventory;
+    private ProductInventory playerInventory;
     private bool playerInside;
 
     private void Start()
     {
         statusIndicator.SetActive(false);
 
-        if (grassVisual != null)
-            grassVisual.SetActive(false);
-
-        if (readyCarrot != null)
-            readyCarrot.SetActive(false);
-
-        if (readyTomato != null)
-            readyTomato.SetActive(false);
-
-        if (readyOnion != null)
-            readyOnion.SetActive(false);
+        SetActive(grassVisual, false);
+        SetActive(readyCarrot, false);
+        SetActive(readyTomato, false);
+        SetActive(readyOnion, false);
     }
 
     private void OnTriggerEnter(Collider other)
@@ -82,38 +68,39 @@ private CropInventory playerInventory;
 
         playerInside = false;
         playerTools = null;
+        playerInventory = null;
 
         PlantingMenu.Instance?.CloseFor(this);
     }
 
-    
-private void CheckPlayer(Collider other)
-{
-    ToolManager tools = other.GetComponentInParent<ToolManager>();
-
-    if (tools == null)
-        return;
-
-    playerTools = tools;
-    playerInventory = tools.GetComponent<CropInventory>();
-    playerInside = true;
-
-    if (State == CropState.Empty)
+    private void CheckPlayer(Collider other)
     {
-        TryOpenPlantingMenu();
-    }
-    else if (State == CropState.Planted &&
-             playerTools.CurrentTool == ToolType.WateringCan)
-    {
-        Water();
-    }
-    else if (State == CropState.Ready &&
-             playerTools.CurrentTool == ToolType.Sickle)
-    {
-        Harvest();
-    }
-}
+        ToolManager tools = other.GetComponentInParent<ToolManager>();
 
+        if (tools == null)
+            return;
+
+        playerTools = tools;
+        playerInventory = tools.GetComponent<ProductInventory>();
+        playerInside = true;
+
+        switch (State)
+        {
+            case CropState.Empty:
+                TryOpenPlantingMenu();
+                break;
+
+            case CropState.Planted:
+                if (playerTools.CurrentTool == ToolType.WateringCan)
+                    Water();
+                break;
+
+            case CropState.Ready:
+                if (playerTools.CurrentTool == ToolType.Sickle)
+                    Harvest();
+                break;
+        }
+    }
 
     private void TryOpenPlantingMenu()
     {
@@ -131,12 +118,13 @@ private void CheckPlayer(Collider other)
         }
     }
 
-    public void Plant(CropType crop)
+    public void Plant(ProductType crop)
     {
         if (State != CropState.Empty ||
             !playerInside ||
             playerTools == null ||
-            playerTools.CurrentTool != ToolType.SeedBag)
+            playerTools.CurrentTool != ToolType.SeedBag ||
+            crop == ProductType.Egg)
         {
             return;
         }
@@ -145,14 +133,12 @@ private void CheckPlayer(Collider other)
         State = CropState.Planted;
 
         // Show seedlings immediately after planting.
-        if (grassVisual != null)
-            grassVisual.SetActive(true);
-
+        SetActive(grassVisual, true);
         statusIndicator.SetActive(true);
 
-        carrotIcon.SetActive(crop == CropType.Carrot);
-        tomatoIcon.SetActive(crop == CropType.Tomato);
-        onionIcon.SetActive(crop == CropType.Onion);
+        carrotIcon.SetActive(crop == ProductType.Carrot);
+        tomatoIcon.SetActive(crop == ProductType.Tomato);
+        onionIcon.SetActive(crop == ProductType.Onion);
 
         wateringText.text = "Need watering";
 
@@ -179,17 +165,17 @@ private void CheckPlayer(Collider other)
         Debug.Log($"{PlantedCrop.Value} watered.");
     }
 
-    private float GetGrowthTime(CropType crop)
+    private float GetGrowthTime(ProductType crop)
     {
         switch (crop)
         {
-            case CropType.Carrot:
+            case ProductType.Carrot:
                 return carrotGrowthTime;
 
-            case CropType.Tomato:
+            case ProductType.Tomato:
                 return tomatoGrowthTime;
 
-            case CropType.Onion:
+            case ProductType.Onion:
                 return onionGrowthTime;
 
             default:
@@ -215,62 +201,59 @@ private void CheckPlayer(Collider other)
 
     private void FinishGrowing()
     {
+        if (!PlantedCrop.HasValue)
+            return;
+
         State = CropState.Ready;
 
         statusIndicator.SetActive(false);
-
-        if (grassVisual != null)
-            grassVisual.SetActive(false);
+        SetActive(grassVisual, false);
 
         switch (PlantedCrop.Value)
         {
-            case CropType.Carrot:
-                if (readyCarrot != null)
-                    readyCarrot.SetActive(true);
+            case ProductType.Carrot:
+                SetActive(readyCarrot, true);
                 break;
 
-            case CropType.Tomato:
-                if (readyTomato != null)
-                    readyTomato.SetActive(true);
+            case ProductType.Tomato:
+                SetActive(readyTomato, true);
                 break;
 
-            case CropType.Onion:
-                if (readyOnion != null)
-                    readyOnion.SetActive(true);
+            case ProductType.Onion:
+                SetActive(readyOnion, true);
                 break;
         }
 
         Debug.Log($"{PlantedCrop.Value} is ready to harvest.");
     }
 
-
-private void Harvest()
-{
-    if (State != CropState.Ready ||
-        !PlantedCrop.HasValue ||
-        playerInventory == null)
+    private void Harvest()
     {
-        return;
+        if (State != CropState.Ready ||
+            !PlantedCrop.HasValue ||
+            playerInventory == null)
+        {
+            return;
+        }
+
+        // All vegetables on this plot count as one crate.
+        if (!playerInventory.TryAdd(PlantedCrop.Value))
+            return;
+
+        SetActive(readyCarrot, false);
+        SetActive(readyTomato, false);
+        SetActive(readyOnion, false);
+
+        // Allow planting again after harvesting.
+        PlantedCrop = null;
+        State = CropState.Empty;
+
+        Debug.Log("Crop harvested. Plot is ready for planting.");
     }
 
-    // All vegetables on this plot count as one crate.
-    if (!playerInventory.TryAdd(PlantedCrop.Value))
-        return;
-
-    if (readyCarrot != null)
-        readyCarrot.SetActive(false);
-
-    if (readyTomato != null)
-        readyTomato.SetActive(false);
-
-    if (readyOnion != null)
-        readyOnion.SetActive(false);
-
-    // The plot can be planted again after harvesting.
-    PlantedCrop = null;
-    State = CropState.Empty;
-
-    Debug.Log("Crop harvested. Plot is ready for planting.");
-}
-
+    private void SetActive(GameObject obj, bool active)
+    {
+        if (obj != null)
+            obj.SetActive(active);
+    }
 }

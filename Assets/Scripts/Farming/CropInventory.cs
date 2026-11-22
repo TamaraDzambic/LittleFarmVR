@@ -3,28 +3,34 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class CropInventory : MonoBehaviour
+public class ProductInventory : MonoBehaviour
 {
     [SerializeField, Min(1)] private int capacity = 3;
 
-    private readonly List<CropType> crates = new List<CropType>();
+    private readonly List<ProductType> products = new List<ProductType>();
 
-    public IReadOnlyList<CropType> Crates => crates;
-    public int Count => crates.Count;
+    public IReadOnlyList<ProductType> Products => products;
+    public int Count => products.Count;
     public int Capacity => capacity;
     public bool IsFull => Count >= capacity;
 
     public event Action OnInventoryChanged;
 
-    public bool TryAdd(CropType crop)
+    public bool TryAdd(ProductType product)
     {
         if (IsFull)
+        {
+            Debug.Log("Inventory is full.");
             return false;
+        }
 
-        crates.Add(crop);
+        products.Add(product);
         OnInventoryChanged?.Invoke();
 
-        Debug.Log($"Collected {crop}. Inventory: {Count}/{capacity}");
+        Debug.Log(
+            $"Collected {product}. Inventory: {Count}/{capacity}"
+        );
+
         return true;
     }
 
@@ -33,12 +39,14 @@ public class CropInventory : MonoBehaviour
         if (storage == null || Count == 0)
             return;
 
-        foreach (CropType crop in crates)
-            storage.Add(crop);
+        foreach (ProductType product in products)
+        {
+            storage.Add(product);
+        }
 
-        crates.Clear();
+        products.Clear();
         OnInventoryChanged?.Invoke();
 
-        Debug.Log("All crates delivered to the market.");
+        Debug.Log("All products delivered to the market.");
     }
 }

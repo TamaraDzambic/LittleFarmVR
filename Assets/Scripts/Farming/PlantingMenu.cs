@@ -24,13 +24,13 @@ public class PlantingMenu : MonoBehaviour
     private void Start()
     {
         carrotButton.onClick.AddListener(
-            () => SelectCrop(CropType.Carrot));
+            () => SelectCrop(ProductType.Carrot));
 
         tomatoButton.onClick.AddListener(
-            () => SelectCrop(CropType.Tomato));
+            () => SelectCrop(ProductType.Tomato));
 
         onionButton.onClick.AddListener(
-            () => SelectCrop(CropType.Onion));
+            () => SelectCrop(ProductType.Onion));
     }
 
     public void OpenFor(CropPlot plot)
@@ -51,7 +51,7 @@ public class PlantingMenu : MonoBehaviour
         plantingPanel.SetActive(false);
     }
 
-    private void SelectCrop(CropType crop)
+    private void SelectCrop(ProductType crop)
     {
         if (activePlot != null)
             activePlot.Plant(crop);
