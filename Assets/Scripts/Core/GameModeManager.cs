@@ -1,5 +1,5 @@
 
-using System.Diagnostics;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -23,38 +23,88 @@ public class GameModeManager : MonoBehaviour
     [SerializeField] private Outline vrOutline;
     [SerializeField] private Outline phoneOutline;
 
+    [Header("References")]
     [SerializeField] private FarmModeController farmModeController;
+    [SerializeField] private GamePauseManager gamePauseManager;
 
-    public GameMode SelectedMode { get; private set; } = GameMode.Phone;
+    private static bool restartRequested;
+    private static GameMode restartMode;
 
-    private void Start()
+    public GameMode SelectedMode { get; private set; }
+        = GameMode.Phone;
+
+    public bool IsGameStarted { get; private set; }
+
+    public static void SetRestartMode(GameMode mode)
     {
-        vrModeButton.onClick.AddListener(() => SelectMode(GameMode.VR));
-        phoneModeButton.onClick.AddListener(() => SelectMode(GameMode.Phone));
+        restartMode = mode;
+        restartRequested = true;
+    }
+
+    public static void ClearRestartMode()
+    {
+        restartRequested = false;
+    }
+
+    private IEnumerator Start()
+    {
+        vrModeButton.onClick.AddListener(
+            () => SelectMode(GameMode.VR)
+        );
+
+        phoneModeButton.onClick.AddListener(
+            () => SelectMode(GameMode.Phone)
+        );
+
         startButton.onClick.AddListener(StartGame);
 
         SelectMode(GameMode.Phone);
+
+        if (restartRequested)
+        {
+            GameMode mode = restartMode;
+            restartRequested = false;
+
+            // Allow other components to initialize first.
+            yield return null;
+
+            SelectMode(mode);
+            StartGame();
+        }
     }
 
     private void SelectMode(GameMode mode)
     {
+        if (IsGameStarted)
+            return;
+
         SelectedMode = mode;
 
         vrOutline.enabled = mode == GameMode.VR;
         phoneOutline.enabled = mode == GameMode.Phone;
 
-        UnityEngine.Debug.Log("Selected mode: " + mode);
+        Debug.Log($"Selected mode: {mode}");
     }
 
-private void StartGame()
-{
-    if (SelectedMode == GameMode.VR)
+    private void StartGame()
     {
-        farmModeController.StartVRMode();
+        if (IsGameStarted)
+            return;
+
+        IsGameStarted = true;
+
+        if (SelectedMode == GameMode.VR)
+        {
+            farmModeController.StartVRMode();
+        }
+        else
+        {
+            farmModeController.StartPhoneMode();
+        }
+
+        if (gamePauseManager != null)
+            gamePauseManager.OnGameStarted(SelectedMode);
+
+        Debug.Log($"Game started in {SelectedMode} mode.");
     }
-    else
-    {
-        farmModeController.StartPhoneMode();
-    }
-}
 }
