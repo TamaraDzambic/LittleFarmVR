@@ -19,8 +19,19 @@ public class FarmModeController : MonoBehaviour
     [Header("Menu")]
     [SerializeField] private GameObject mainMenuPanel;
 
+    [Header("Phone HUD")]
+    [SerializeField] private GameObject pauseCanvasPhone;
+    [SerializeField] private GameObject inventoryCanvasPhone;
+    [SerializeField] private GameObject orderCanvasPhone;
+
+    [Header("VR HUD")]
+    [SerializeField] private GameObject pauseCanvasVR;
+    [SerializeField] private GameObject inventoryCanvasVR;
+    [SerializeField] private GameObject orderCanvasVR;
+
     private bool vrActive;
     private bool startingVR;
+    private bool isVRMode;
 
     private void Start()
     {
@@ -32,6 +43,29 @@ public class FarmModeController : MonoBehaviour
 
         phoneControlsCanvas.SetActive(false);
         reticleObject.SetActive(false);
+
+        SetHUDVisibility(false, false);
+    }
+
+    private void SetHUDVisibility(bool phone, bool vr)
+    {
+        if (pauseCanvasPhone != null)
+            pauseCanvasPhone.SetActive(phone);
+
+        if (inventoryCanvasPhone != null)
+            inventoryCanvasPhone.SetActive(phone);
+
+        if (orderCanvasPhone != null)
+            orderCanvasPhone.SetActive(phone);
+
+        if (pauseCanvasVR != null)
+            pauseCanvasVR.SetActive(vr);
+
+        if (inventoryCanvasVR != null)
+            inventoryCanvasVR.SetActive(vr);
+
+        if (orderCanvasVR != null)
+            orderCanvasVR.SetActive(vr);
     }
 
     public void StartPhoneMode()
@@ -42,17 +76,19 @@ public class FarmModeController : MonoBehaviour
         if (vrActive)
             StopVR();
 
-        // Phone movement and camera controls
+        isVRMode = false;
+
         lookToWalk.enabled = false;
         phoneMovement.enabled = true;
 
         phoneLook.enabled = true;
         cameraController.enabled = false;
 
-        // Phone UI
         phoneControlsCanvas.SetActive(true);
         reticleObject.SetActive(false);
         mainMenuPanel.SetActive(false);
+
+        SetHUDVisibility(true, false);
 
         Debug.Log("Phone mode started.");
     }
@@ -62,10 +98,12 @@ public class FarmModeController : MonoBehaviour
         if (startingVR || vrActive)
             return;
 
+        isVRMode = true;
+
 #if UNITY_ANDROID && !UNITY_EDITOR
         StartCoroutine(EnableVR());
 #else
-        // Simulate VR head movement with the mouse in Unity Editor.
+        // Simulate VR movement in Unity Editor.
         lookToWalk.enabled = true;
         phoneMovement.enabled = false;
 
@@ -76,8 +114,35 @@ public class FarmModeController : MonoBehaviour
         reticleObject.SetActive(true);
         mainMenuPanel.SetActive(false);
 
+        SetHUDVisibility(false, true);
+
         Debug.Log("VR simulation started in Unity Editor.");
 #endif
+    }
+
+    public void SetMovementPaused(bool paused)
+    {
+        if (paused)
+        {
+            lookToWalk.enabled = false;
+            phoneMovement.enabled = false;
+            phoneLook.enabled = false;
+        }
+        else if (isVRMode)
+        {
+            lookToWalk.enabled = true;
+            phoneMovement.enabled = false;
+            phoneLook.enabled = false;
+        }
+        else
+        {
+            lookToWalk.enabled = false;
+            phoneMovement.enabled = true;
+            phoneLook.enabled = true;
+        }
+
+        // Keep camera tracking active in VR.
+        // Do not modify Tracked Pose Driver.
     }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -110,7 +175,6 @@ public class FarmModeController : MonoBehaviour
         if (Api.HasNewDeviceParams())
             Api.ReloadDeviceParams();
 
-        // Cardboard controls the camera on Android.
         phoneLook.enabled = false;
         cameraController.enabled = false;
 
@@ -120,6 +184,8 @@ public class FarmModeController : MonoBehaviour
         phoneControlsCanvas.SetActive(false);
         reticleObject.SetActive(true);
         mainMenuPanel.SetActive(false);
+
+        SetHUDVisibility(false, true);
 
         vrActive = true;
         startingVR = false;
@@ -143,12 +209,35 @@ public class FarmModeController : MonoBehaviour
 #endif
     }
 
+    public IEnumerator PrepareForSceneReload()
+    {
+
+	if (reticleObject != null)
+    	    reticleObject.SetActive(false);
+
+	SetHUDVisibility(false, false);
+
+        lookToWalk.enabled = false;
+        phoneMovement.enabled = false;
+        phoneLook.enabled = false;
+        cameraController.enabled = false;
+
+        if (vrActive)
+        {
+            StopVR();
+
+            // Allow one frame for XR shutdown.
+            yield return null;
+        }
+    }
+
     private void StopVR()
     {
         var settings = XRGeneralSettings.Instance;
         var manager = settings != null ? settings.Manager : null;
 
-        if (manager != null && manager.isInitializationComplete)
+        if (manager != null &&
+            manager.isInitializationComplete)
         {
             manager.StopSubsystems();
             manager.DeinitializeLoader();
@@ -158,3 +247,4 @@ public class FarmModeController : MonoBehaviour
         Screen.sleepTimeout = SleepTimeout.SystemSetting;
     }
 }
+
