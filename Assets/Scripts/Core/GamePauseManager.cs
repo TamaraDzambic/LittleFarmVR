@@ -25,6 +25,7 @@ public class GamePauseManager : MonoBehaviour
     private bool isPaused;
     private bool gameStarted;
     private bool reloadingScene;
+    private bool tutorialActive;
 
     private GameModeManager.GameMode currentMode;
 
@@ -39,15 +40,27 @@ public class GamePauseManager : MonoBehaviour
         currentMode = mode;
         gameStarted = true;
         isPaused = false;
+        tutorialActive = false;
 
         Time.timeScale = 1f;
         UpdatePauseUI();
     }
 
+    public void SetTutorialActive(bool active)
+    {
+        tutorialActive = active;
+        UpdatePauseUI();
+    }
+
     public void PauseGame()
     {
-        if (!gameStarted || isPaused || reloadingScene)
+        if (!gameStarted ||
+            isPaused ||
+            reloadingScene ||
+            tutorialActive)
+        {
             return;
+        }
 
         isPaused = true;
         Time.timeScale = 0f;
@@ -64,8 +77,13 @@ public class GamePauseManager : MonoBehaviour
 
     public void ResumeGame()
     {
-        if (!gameStarted || !isPaused || reloadingScene)
+        if (!gameStarted ||
+            !isPaused ||
+            reloadingScene ||
+            tutorialActive)
+        {
             return;
+        }
 
         isPaused = false;
         Time.timeScale = 1f;
@@ -79,7 +97,7 @@ public class GamePauseManager : MonoBehaviour
 
     public void RestartGame()
     {
-        if (reloadingScene)
+        if (reloadingScene || tutorialActive)
             return;
 
         GameModeManager.SetRestartMode(
@@ -91,7 +109,7 @@ public class GamePauseManager : MonoBehaviour
 
     public void ExitToMenu()
     {
-        if (reloadingScene)
+        if (reloadingScene || tutorialActive)
             return;
 
         GameModeManager.ClearRestartMode();
@@ -99,30 +117,30 @@ public class GamePauseManager : MonoBehaviour
         StartCoroutine(ReloadScene());
     }
 
+    private void PositionVRPauseMenu()
+    {
+        if (vrCamera == null || pausePanelVR == null)
+            return;
 
+        Vector3 forward = vrCamera.forward;
+        forward.y = 0f;
 
-private void PositionVRPauseMenu()
-{
-    if (vrCamera == null || pausePanelVR == null)
-        return;
+        if (forward.sqrMagnitude < 0.001f)
+            forward = Vector3.forward;
 
-    Vector3 forward = vrCamera.forward;
-    forward.y = 0f;
-    forward.Normalize();
+        forward.Normalize();
 
-    Transform menuTransform = pausePanelVR.transform;
+        Transform menuTransform = pausePanelVR.transform;
 
-    menuTransform.position = new Vector3(
-        vrCamera.position.x + forward.x * vrMenuDistance,
-        2f,
-        vrCamera.position.z + forward.z * vrMenuDistance
-    );
+        menuTransform.position = new Vector3(
+            vrCamera.position.x + forward.x * vrMenuDistance,
+            2f,
+            vrCamera.position.z + forward.z * vrMenuDistance
+        );
 
-    menuTransform.rotation =
-        Quaternion.LookRotation(forward, Vector3.up);
-}
-
-
+        menuTransform.rotation =
+            Quaternion.LookRotation(forward, Vector3.up);
+    }
 
     private IEnumerator ReloadScene()
     {
@@ -143,22 +161,35 @@ private void PositionVRPauseMenu()
 
     private void UpdatePauseUI()
     {
-        bool phone = gameStarted &&
+        bool phone =
+            gameStarted &&
             currentMode == GameModeManager.GameMode.Phone;
 
-        bool vr = gameStarted &&
+        bool vr =
+            gameStarted &&
             currentMode == GameModeManager.GameMode.VR;
 
+        bool showPhonePause = phone && !tutorialActive;
+        bool showVRPause = vr && !tutorialActive;
+
         if (pauseButtonPhone != null)
-            pauseButtonPhone.SetActive(phone && !isPaused);
+            pauseButtonPhone.SetActive(
+                showPhonePause && !isPaused
+            );
 
         if (pausePanelPhone != null)
-            pausePanelPhone.SetActive(phone && isPaused);
+            pausePanelPhone.SetActive(
+                showPhonePause && isPaused
+            );
 
         if (pauseButtonVR != null)
-            pauseButtonVR.SetActive(vr && !isPaused);
+            pauseButtonVR.SetActive(
+                showVRPause && !isPaused
+            );
 
         if (pausePanelVR != null)
-            pausePanelVR.SetActive(vr && isPaused);
+            pausePanelVR.SetActive(
+                showVRPause && isPaused
+            );
     }
 }

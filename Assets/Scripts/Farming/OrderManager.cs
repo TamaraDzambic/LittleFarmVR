@@ -20,7 +20,8 @@ public class OrderManager : MonoBehaviour
     [SerializeField, Min(0f)] private float maxWaitTime = 5f;
 
     [Header("Order completion")]
-    [SerializeField, Min(0f)] private float completedOrderDisplayTime = 3f;
+    [SerializeField, Min(0f)]
+    private float completedOrderDisplayTime = 3f;
 
     private readonly ProductType[] availableProducts =
     {
@@ -31,15 +32,20 @@ public class OrderManager : MonoBehaviour
     };
 
     private int nextOrderNumber = 1;
+    private bool tutorialMode;
     private bool processingStorage;
     private bool completionPending;
+
     private Coroutine orderRoutine;
+    private Coroutine completionRoutine;
 
     public CustomerOrder ActiveOrder { get; private set; }
+    public bool IsTutorialMode => tutorialMode;
 
     public event Action<CustomerOrder> OnOrderStarted;
     public event Action<CustomerOrder> OnOrderUpdated;
     public event Action<CustomerOrder> OnOrderCompleted;
+    public event Action<CustomerOrder> OnOrderCancelled;
 
     private void OnEnable()
     {
@@ -47,26 +53,58 @@ public class OrderManager : MonoBehaviour
             marketStorage.OnStorageChanged += CheckStorage;
     }
 
-    private void Start()
+    // Orders are started explicitly by the game/tutorial.
+    // Nothing is generated while the main menu is open.
+
+    public void BeginTutorialMode()
     {
-        orderRoutine = StartCoroutine(OrderLoop());
+        StopOrderLoop();
+        ClearCurrentOrder();
+
+        tutorialMode = true;
+        nextOrderNumber = 1;
+
+        Debug.Log("OrderManager: Tutorial mode enabled.");
     }
 
-    private void OnDisable()
+    public void CreateTutorialOrder()
     {
-        if (marketStorage != null)
-            marketStorage.OnStorageChanged -= CheckStorage;
+        if (!tutorialMode || ActiveOrder != null)
+            return;
 
-        if (orderRoutine != null)
+        List<OrderItem> items = new List<OrderItem>
         {
-            StopCoroutine(orderRoutine);
-            orderRoutine = null;
-        }
+            new OrderItem(ProductType.Egg, 1),
+            new OrderItem(ProductType.Tomato, 1)
+        };
+
+        ActiveOrder = new CustomerOrder(0, items);
+
+        Debug.Log("Tutorial Order #0 started.");
+
+        OnOrderStarted?.Invoke(ActiveOrder);
+
+        // Keep the existing automatic delivery behavior.
+        CheckStorage();
+    }
+
+    public void StartFreePlay()
+    {
+        tutorialMode = false;
+
+        // Remove an unfinished tutorial order if skipped.
+        if (ActiveOrder != null && ActiveOrder.Number == 0)
+            ClearCurrentOrder();
+
+        if (orderRoutine == null)
+            orderRoutine = StartCoroutine(OrderLoop());
+
+        Debug.Log("OrderManager: Free play enabled.");
     }
 
     private IEnumerator OrderLoop()
     {
-        while (true)
+        while (!tutorialMode)
         {
             float waitTime = UnityEngine.Random.Range(
                 Mathf.Min(minWaitTime, maxWaitTime),
@@ -77,11 +115,18 @@ public class OrderManager : MonoBehaviour
 
             yield return new WaitForSeconds(waitTime);
 
-            GenerateOrder();
+            if (tutorialMode)
+                break;
 
-            // Wait until the current order has finished.
-            yield return new WaitUntil(() => ActiveOrder == null);
+            if (ActiveOrder == null)
+                GenerateOrder();
+
+            yield return new WaitUntil(
+                () => ActiveOrder == null || tutorialMode
+            );
         }
+
+        orderRoutine = null;
     }
 
     private void GenerateOrder()
@@ -89,7 +134,6 @@ public class OrderManager : MonoBehaviour
         List<ProductType> shuffledProducts =
             new List<ProductType>(availableProducts);
 
-        // Shuffle products to avoid duplicates in the same order.
         for (int i = 0; i < shuffledProducts.Count; i++)
         {
             int randomIndex = UnityEngine.Random.Range(
@@ -103,20 +147,15 @@ public class OrderManager : MonoBehaviour
         }
 
         int minCount = Mathf.Clamp(
-            minProducts,
-            1,
-            shuffledProducts.Count
+            minProducts, 1, shuffledProducts.Count
         );
 
         int maxCount = Mathf.Clamp(
-            maxProducts,
-            minCount,
-            shuffledProducts.Count
+            maxProducts, minCount, shuffledProducts.Count
         );
 
         int productCount = UnityEngine.Random.Range(
-            minCount,
-            maxCount + 1
+            minCount, maxCount + 1
         );
 
         int minAmount = Mathf.Min(minQuantity, maxQuantity);
@@ -127,14 +166,17 @@ public class OrderManager : MonoBehaviour
         for (int i = 0; i < productCount; i++)
         {
             int quantity = UnityEngine.Random.Range(
-                minAmount,
-                maxAmount + 1
+                minAmount, maxAmount + 1
             );
 
-            items.Add(new OrderItem(shuffledProducts[i], quantity));
+            items.Add(
+                new OrderItem(shuffledProducts[i], quantity)
+            );
         }
 
-        ActiveOrder = new CustomerOrder(nextOrderNumber++, items);
+        ActiveOrder = new CustomerOrder(
+            nextOrderNumber++, items
+        );
 
         Debug.Log($"Order #{ActiveOrder.Number} started.");
 
@@ -146,8 +188,6 @@ public class OrderManager : MonoBehaviour
         }
 
         OnOrderStarted?.Invoke(ActiveOrder);
-
-        // Use products already available in market storage.
         CheckStorage();
     }
 
@@ -190,28 +230,82 @@ public class OrderManager : MonoBehaviour
         {
             completionPending = true;
 
-            StartCoroutine(CompleteOrderAfterDelay(order));
+            completionRoutine = StartCoroutine(
+                CompleteOrderAfterDelay(order)
+            );
         }
     }
 
-    private IEnumerator CompleteOrderAfterDelay(CustomerOrder order)
+    private IEnumerator CompleteOrderAfterDelay(
+        CustomerOrder order)
     {
         Debug.Log(
             $"Order #{order.Number} completed. " +
             $"Displaying for {completedOrderDisplayTime}s."
         );
 
-        yield return new WaitForSeconds(completedOrderDisplayTime);
+        yield return new WaitForSeconds(
+            completedOrderDisplayTime
+        );
 
         if (ActiveOrder != order)
+        {
+            completionRoutine = null;
             yield break;
+        }
 
         Debug.Log($"Order #{order.Number} finished!");
 
-        // Notify the UI to play the exit animation.
+        completionRoutine = null;
+
         OnOrderCompleted?.Invoke(order);
 
-        ActiveOrder = null;
+        if (ActiveOrder == order)
+        {
+            ActiveOrder = null;
+            completionPending = false;
+        }
+    }
+
+    private void ClearCurrentOrder()
+    {
+        if (completionRoutine != null)
+        {
+            StopCoroutine(completionRoutine);
+            completionRoutine = null;
+        }
+
         completionPending = false;
+        processingStorage = false;
+
+        if (ActiveOrder != null)
+        {
+            CustomerOrder cancelled = ActiveOrder;
+            ActiveOrder = null;
+            OnOrderCancelled?.Invoke(cancelled);
+        }
+    }
+
+    private void StopOrderLoop()
+    {
+        if (orderRoutine != null)
+        {
+            StopCoroutine(orderRoutine);
+            orderRoutine = null;
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (marketStorage != null)
+            marketStorage.OnStorageChanged -= CheckStorage;
+
+        StopOrderLoop();
+
+        if (completionRoutine != null)
+        {
+            StopCoroutine(completionRoutine);
+            completionRoutine = null;
+        }
     }
 }

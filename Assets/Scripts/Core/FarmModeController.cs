@@ -33,6 +33,10 @@ public class FarmModeController : MonoBehaviour
     private bool startingVR;
     private bool isVRMode;
 
+    // Manual movement can be disabled during tutorial routes.
+    // Camera rotation must remain available.
+    private bool tutorialRailActive;
+
     private void Start()
     {
         lookToWalk.enabled = false;
@@ -77,6 +81,7 @@ public class FarmModeController : MonoBehaviour
             StopVR();
 
         isVRMode = false;
+        tutorialRailActive = false;
 
         lookToWalk.enabled = false;
         phoneMovement.enabled = true;
@@ -99,6 +104,7 @@ public class FarmModeController : MonoBehaviour
             return;
 
         isVRMode = true;
+        tutorialRailActive = false;
 
 #if UNITY_ANDROID && !UNITY_EDITOR
         StartCoroutine(EnableVR());
@@ -120,6 +126,7 @@ public class FarmModeController : MonoBehaviour
 #endif
     }
 
+    // Used by Pause and planting menus.
     public void SetMovementPaused(bool paused)
     {
         if (paused)
@@ -127,8 +134,18 @@ public class FarmModeController : MonoBehaviour
             lookToWalk.enabled = false;
             phoneMovement.enabled = false;
             phoneLook.enabled = false;
+
+            // Keep camera tracking active in VR.
+            return;
         }
-        else if (isVRMode)
+
+        if (tutorialRailActive)
+        {
+            ApplyTutorialRailControls();
+            return;
+        }
+
+        if (isVRMode)
         {
             lookToWalk.enabled = true;
             phoneMovement.enabled = false;
@@ -140,9 +157,56 @@ public class FarmModeController : MonoBehaviour
             phoneMovement.enabled = true;
             phoneLook.enabled = true;
         }
+    }
 
-        // Keep camera tracking active in VR.
-        // Do not modify Tracked Pose Driver.
+    // Used only by TutorialManager.
+    public void SetTutorialRailMovement(bool onRails)
+    {
+        tutorialRailActive = onRails;
+
+        if (onRails)
+        {
+            ApplyTutorialRailControls();
+        }
+        else
+        {
+            RestoreManualControls();
+        }
+    }
+
+    private void ApplyTutorialRailControls()
+    {
+        // Automatic movement is controlled by OnRailsMovement.
+        lookToWalk.enabled = false;
+        phoneMovement.enabled = false;
+
+        // Phone users can still look around.
+        phoneLook.enabled = !isVRMode;
+
+        // Hide joystick during automatic movement.
+        phoneControlsCanvas.SetActive(false);
+
+        // VR camera tracking remains unchanged.
+    }
+
+    private void RestoreManualControls()
+    {
+        if (isVRMode)
+        {
+            lookToWalk.enabled = true;
+            phoneMovement.enabled = false;
+            phoneLook.enabled = false;
+
+            phoneControlsCanvas.SetActive(false);
+        }
+        else
+        {
+            lookToWalk.enabled = false;
+            phoneMovement.enabled = true;
+            phoneLook.enabled = true;
+
+            phoneControlsCanvas.SetActive(true);
+        }
     }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -177,9 +241,11 @@ public class FarmModeController : MonoBehaviour
 
         phoneLook.enabled = false;
         cameraController.enabled = false;
-
         phoneMovement.enabled = false;
-        lookToWalk.enabled = true;
+
+        // Do not reactivate LookToWalk if tutorial rails
+        // have already started during XR initialization.
+        lookToWalk.enabled = !tutorialRailActive;
 
         phoneControlsCanvas.SetActive(false);
         reticleObject.SetActive(true);
@@ -211,16 +277,17 @@ public class FarmModeController : MonoBehaviour
 
     public IEnumerator PrepareForSceneReload()
     {
+        if (reticleObject != null)
+            reticleObject.SetActive(false);
 
-	if (reticleObject != null)
-    	    reticleObject.SetActive(false);
-
-	SetHUDVisibility(false, false);
+        SetHUDVisibility(false, false);
 
         lookToWalk.enabled = false;
         phoneMovement.enabled = false;
         phoneLook.enabled = false;
         cameraController.enabled = false;
+
+        tutorialRailActive = false;
 
         if (vrActive)
         {
@@ -247,4 +314,3 @@ public class FarmModeController : MonoBehaviour
         Screen.sleepTimeout = SleepTimeout.SystemSetting;
     }
 }
-

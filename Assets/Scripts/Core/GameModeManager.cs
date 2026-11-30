@@ -27,12 +27,13 @@ public class GameModeManager : MonoBehaviour
     [SerializeField] private FarmModeController farmModeController;
     [SerializeField] private GamePauseManager gamePauseManager;
 
+    [Header("Tutorial")]
+    [SerializeField] private TutorialManager tutorialManager;
+
     private static bool restartRequested;
     private static GameMode restartMode;
 
-    public GameMode SelectedMode { get; private set; }
-        = GameMode.Phone;
-
+    public GameMode SelectedMode { get; private set; } = GameMode.Phone;
     public bool IsGameStarted { get; private set; }
 
     public static void SetRestartMode(GameMode mode)
@@ -65,7 +66,6 @@ public class GameModeManager : MonoBehaviour
             GameMode mode = restartMode;
             restartRequested = false;
 
-            // Allow other components to initialize first.
             yield return null;
 
             SelectMode(mode);
@@ -94,17 +94,14 @@ public class GameModeManager : MonoBehaviour
         IsGameStarted = true;
 
         if (SelectedMode == GameMode.VR)
-        {
             farmModeController.StartVRMode();
-        }
         else
-        {
             farmModeController.StartPhoneMode();
-        }
 
         if (gamePauseManager != null)
             gamePauseManager.OnGameStarted(SelectedMode);
 
-        Debug.Log($"Game started in {SelectedMode} mode.");
+        if (tutorialManager != null)
+            tutorialManager.BeginTutorial(SelectedMode);
     }
 }
