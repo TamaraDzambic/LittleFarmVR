@@ -32,9 +32,6 @@ public class FarmModeController : MonoBehaviour
     private bool vrActive;
     private bool startingVR;
     private bool isVRMode;
-
-    // Manual movement can be disabled during tutorial routes.
-    // Camera rotation must remain available.
     private bool tutorialRailActive;
 
     private void Start()
@@ -126,7 +123,7 @@ public class FarmModeController : MonoBehaviour
 #endif
     }
 
-    // Used by Pause and planting menus.
+    // Used by Pause and other gameplay menus.
     public void SetMovementPaused(bool paused)
     {
         if (paused)
@@ -134,8 +131,6 @@ public class FarmModeController : MonoBehaviour
             lookToWalk.enabled = false;
             phoneMovement.enabled = false;
             phoneLook.enabled = false;
-
-            // Keep camera tracking active in VR.
             return;
         }
 
@@ -159,34 +154,27 @@ public class FarmModeController : MonoBehaviour
         }
     }
 
-    // Used only by TutorialManager.
+    // Used by TutorialManager.
     public void SetTutorialRailMovement(bool onRails)
     {
         tutorialRailActive = onRails;
 
         if (onRails)
-        {
             ApplyTutorialRailControls();
-        }
         else
-        {
             RestoreManualControls();
-        }
     }
 
     private void ApplyTutorialRailControls()
     {
-        // Automatic movement is controlled by OnRailsMovement.
+        // Automatic movement is handled by OnRailsMovement.
         lookToWalk.enabled = false;
         phoneMovement.enabled = false;
 
-        // Phone users can still look around.
+        // Keep camera rotation available in Phone mode.
         phoneLook.enabled = !isVRMode;
 
-        // Hide joystick during automatic movement.
         phoneControlsCanvas.SetActive(false);
-
-        // VR camera tracking remains unchanged.
     }
 
     private void RestoreManualControls()
@@ -209,13 +197,47 @@ public class FarmModeController : MonoBehaviour
         }
     }
 
+    public void RecenterVRView()
+    {
+        if (!isVRMode)
+        {
+            Debug.LogWarning(
+                "Recentering is only available in VR mode."
+            );
+            return;
+        }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        if (!vrActive)
+        {
+            Debug.LogWarning(
+                "Cannot recenter: Cardboard XR is not active."
+            );
+            return;
+        }
+
+        // Recenter Cardboard head tracking.
+        // Do not rotate the Main Camera manually.
+        Api.Recenter();
+
+        Debug.Log("Cardboard VR view recentered.");
+#else
+        Debug.Log(
+            "Recenter requested. Actual Cardboard recentering " +
+            "must be tested on an Android VR build."
+        );
+#endif
+    }
+
 #if UNITY_ANDROID && !UNITY_EDITOR
     private IEnumerator EnableVR()
     {
         startingVR = true;
 
         var settings = XRGeneralSettings.Instance;
-        var manager = settings != null ? settings.Manager : null;
+        var manager = settings != null
+            ? settings.Manager
+            : null;
 
         if (manager == null)
         {
@@ -229,7 +251,10 @@ public class FarmModeController : MonoBehaviour
 
         if (manager.activeLoader == null)
         {
-            Debug.LogError("Cardboard XR failed to initialize.");
+            Debug.LogError(
+                "Cardboard XR failed to initialize."
+            );
+
             startingVR = false;
             yield break;
         }
@@ -241,10 +266,8 @@ public class FarmModeController : MonoBehaviour
 
         phoneLook.enabled = false;
         cameraController.enabled = false;
-        phoneMovement.enabled = false;
 
-        // Do not reactivate LookToWalk if tutorial rails
-        // have already started during XR initialization.
+        phoneMovement.enabled = false;
         lookToWalk.enabled = !tutorialRailActive;
 
         phoneControlsCanvas.SetActive(false);
@@ -292,8 +315,6 @@ public class FarmModeController : MonoBehaviour
         if (vrActive)
         {
             StopVR();
-
-            // Allow one frame for XR shutdown.
             yield return null;
         }
     }
@@ -301,7 +322,9 @@ public class FarmModeController : MonoBehaviour
     private void StopVR()
     {
         var settings = XRGeneralSettings.Instance;
-        var manager = settings != null ? settings.Manager : null;
+        var manager = settings != null
+            ? settings.Manager
+            : null;
 
         if (manager != null &&
             manager.isInitializationComplete)
@@ -311,6 +334,8 @@ public class FarmModeController : MonoBehaviour
         }
 
         vrActive = false;
-        Screen.sleepTimeout = SleepTimeout.SystemSetting;
+
+        Screen.sleepTimeout =
+            SleepTimeout.SystemSetting;
     }
 }

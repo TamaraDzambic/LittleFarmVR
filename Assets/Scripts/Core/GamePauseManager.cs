@@ -1,5 +1,6 @@
 
 using System.Collections;
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -19,24 +20,43 @@ public class GamePauseManager : MonoBehaviour
 
     [Header("VR Menu Placement")]
     [SerializeField] private Transform vrCamera;
+
     [SerializeField, Min(0.5f)]
     private float vrMenuDistance = 2f;
+
+    [Header("VR Recentering")]
+    [SerializeField] private GameObject recenterCanvasVR;
+    [SerializeField] private TMP_Text recenterCountdownText;
+
+    [SerializeField, Min(1f)]
+    private float recenterDelay = 3f;
+
+    [SerializeField, Min(0f)]
+    private float recenterResultDuration = 0.75f;
 
     private bool isPaused;
     private bool gameStarted;
     private bool reloadingScene;
     private bool tutorialActive;
+    private bool recentering;
 
+    private Coroutine recenterCoroutine;
     private GameModeManager.GameMode currentMode;
 
     private void Start()
     {
         Time.timeScale = 1f;
+
+        if (recenterCanvasVR != null)
+            recenterCanvasVR.SetActive(false);
+
         UpdatePauseUI();
     }
 
     public void OnGameStarted(GameModeManager.GameMode mode)
     {
+        CancelRecentering();
+
         currentMode = mode;
         gameStarted = true;
         isPaused = false;
@@ -57,7 +77,8 @@ public class GamePauseManager : MonoBehaviour
         if (!gameStarted ||
             isPaused ||
             reloadingScene ||
-            tutorialActive)
+            tutorialActive ||
+            recentering)
         {
             return;
         }
@@ -65,7 +86,8 @@ public class GamePauseManager : MonoBehaviour
         isPaused = true;
         Time.timeScale = 0f;
 
-        farmModeController.SetMovementPaused(true);
+        if (farmModeController != null)
+            farmModeController.SetMovementPaused(true);
 
         if (currentMode == GameModeManager.GameMode.VR)
             PositionVRPauseMenu();
@@ -80,7 +102,8 @@ public class GamePauseManager : MonoBehaviour
         if (!gameStarted ||
             !isPaused ||
             reloadingScene ||
-            tutorialActive)
+            tutorialActive ||
+            recentering)
         {
             return;
         }
@@ -88,17 +111,117 @@ public class GamePauseManager : MonoBehaviour
         isPaused = false;
         Time.timeScale = 1f;
 
-        farmModeController.SetMovementPaused(false);
+        if (farmModeController != null)
+            farmModeController.SetMovementPaused(false);
 
         UpdatePauseUI();
 
         Debug.Log("Game resumed.");
     }
 
+    public void RecenterView()
+    {
+        if (!gameStarted ||
+            !isPaused ||
+            reloadingScene ||
+            tutorialActive ||
+            recentering ||
+            currentMode != GameModeManager.GameMode.VR)
+        {
+            return;
+        }
+
+        if (farmModeController == null ||
+            recenterCanvasVR == null ||
+            recenterCountdownText == null)
+        {
+            Debug.LogError(
+                "GamePauseManager: Missing recenter references."
+            );
+            return;
+        }
+
+        recentering = true;
+
+        // Hide the pause menu during recentering.
+        UpdatePauseUI();
+
+        recenterCanvasVR.SetActive(true);
+
+        recenterCoroutine = StartCoroutine(
+            RecenterAfterDelay()
+        );
+
+        Debug.Log("VR recentering started.");
+    }
+
+    private IEnumerator RecenterAfterDelay()
+    {
+        float remaining = recenterDelay;
+
+        while (remaining > 0f)
+        {
+            if (recenterCountdownText != null)
+            {
+                recenterCountdownText.text =
+                    "Look straight ahead\n" +
+                    "Recentering in " +
+                    Mathf.CeilToInt(remaining) + "...";
+            }
+
+            remaining -= Time.unscaledDeltaTime;
+
+            yield return null;
+        }
+
+        // Hide the instruction before recentering.
+        recenterCanvasVR.SetActive(false);
+
+        // Give Unity one frame to update the UI.
+        yield return null;
+
+        farmModeController.RecenterVRView();
+
+        if (recenterResultDuration > 0f)
+        {
+            recenterCountdownText.text = "View recentered!";
+            recenterCanvasVR.SetActive(true);
+
+            yield return new WaitForSecondsRealtime(
+                recenterResultDuration
+            );
+        }
+
+        recenterCanvasVR.SetActive(false);
+
+        recenterCoroutine = null;
+        recentering = false;
+
+        ResumeGame();
+    }
+
+    private void CancelRecentering()
+    {
+        if (recenterCoroutine != null)
+        {
+            StopCoroutine(recenterCoroutine);
+            recenterCoroutine = null;
+        }
+
+        recentering = false;
+
+        if (recenterCanvasVR != null)
+            recenterCanvasVR.SetActive(false);
+    }
+
     public void RestartGame()
     {
-        if (reloadingScene || tutorialActive)
+        if (reloadingScene ||
+            tutorialActive ||
+            recentering)
+        {
             return;
+        }
 
         GameModeManager.SetRestartMode(
             gameModeManager.SelectedMode
@@ -109,8 +232,12 @@ public class GamePauseManager : MonoBehaviour
 
     public void ExitToMenu()
     {
-        if (reloadingScene || tutorialActive)
+        if (reloadingScene ||
+            tutorialActive ||
+            recentering)
+        {
             return;
+        }
 
         GameModeManager.ClearRestartMode();
 
@@ -145,6 +272,9 @@ public class GamePauseManager : MonoBehaviour
     private IEnumerator ReloadScene()
     {
         reloadingScene = true;
+
+        CancelRecentering();
+
         Time.timeScale = 1f;
 
         if (farmModeController != null)
@@ -169,27 +299,43 @@ public class GamePauseManager : MonoBehaviour
             gameStarted &&
             currentMode == GameModeManager.GameMode.VR;
 
-        bool showPhonePause = phone && !tutorialActive;
-        bool showVRPause = vr && !tutorialActive;
+        bool showPhonePause =
+            phone && !tutorialActive && !recentering;
+
+        bool showVRPause =
+            vr && !tutorialActive && !recentering;
 
         if (pauseButtonPhone != null)
+        {
             pauseButtonPhone.SetActive(
                 showPhonePause && !isPaused
             );
+        }
 
         if (pausePanelPhone != null)
+        {
             pausePanelPhone.SetActive(
                 showPhonePause && isPaused
             );
+        }
 
         if (pauseButtonVR != null)
+        {
             pauseButtonVR.SetActive(
                 showVRPause && !isPaused
             );
+        }
 
         if (pausePanelVR != null)
+        {
             pausePanelVR.SetActive(
                 showVRPause && isPaused
             );
+        }
+    }
+
+    private void OnDisable()
+    {
+        CancelRecentering();
     }
 }
