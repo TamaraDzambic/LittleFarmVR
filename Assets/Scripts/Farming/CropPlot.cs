@@ -1,4 +1,5 @@
 
+using System;
 using System.Collections;
 using TMPro;
 using UnityEngine;
@@ -14,6 +15,11 @@ public enum CropState
 [RequireComponent(typeof(BoxCollider))]
 public class CropPlot : MonoBehaviour
 {
+    public static event Action<CropPlot, ProductType> OnCropPlanted;
+    public static event Action<CropPlot, ProductType> OnCropWatered;
+    public static event Action<CropPlot, ProductType> OnCropReady;
+    public static event Action<CropPlot, ProductType> OnCropHarvested;
+
     [Header("Status indicator")]
     [SerializeField] private GameObject statusIndicator;
     [SerializeField] private GameObject carrotIcon;
@@ -61,7 +67,8 @@ public class CropPlot : MonoBehaviour
 
     private void OnTriggerExit(Collider other)
     {
-        ToolManager tools = other.GetComponentInParent<ToolManager>();
+        ToolManager tools =
+            other.GetComponentInParent<ToolManager>();
 
         if (tools == null || tools != playerTools)
             return;
@@ -75,7 +82,8 @@ public class CropPlot : MonoBehaviour
 
     private void CheckPlayer(Collider other)
     {
-        ToolManager tools = other.GetComponentInParent<ToolManager>();
+        ToolManager tools =
+            other.GetComponentInParent<ToolManager>();
 
         if (tools == null)
             return;
@@ -132,7 +140,6 @@ public class CropPlot : MonoBehaviour
         PlantedCrop = crop;
         State = CropState.Planted;
 
-        // Show seedlings immediately after planting.
         SetActive(grassVisual, true);
         statusIndicator.SetActive(true);
 
@@ -145,24 +152,31 @@ public class CropPlot : MonoBehaviour
         PlantingMenu.Instance?.CloseFor(this);
 
         Debug.Log($"{crop} planted.");
+
+        OnCropPlanted?.Invoke(this, crop);
     }
 
     private void Water()
     {
-        if (State != CropState.Planted || !PlantedCrop.HasValue)
+        if (State != CropState.Planted ||
+            !PlantedCrop.HasValue)
+        {
             return;
+        }
 
+        ProductType crop = PlantedCrop.Value;
         State = CropState.Growing;
 
-        // Keep seedlings visible while the crop is growing.
         carrotIcon.SetActive(false);
         tomatoIcon.SetActive(false);
         onionIcon.SetActive(false);
 
-        float growthTime = GetGrowthTime(PlantedCrop.Value);
+        float growthTime = GetGrowthTime(crop);
         StartCoroutine(Grow(growthTime));
 
-        Debug.Log($"{PlantedCrop.Value} watered.");
+        Debug.Log($"{crop} watered.");
+
+        OnCropWatered?.Invoke(this, crop);
     }
 
     private float GetGrowthTime(ProductType crop)
@@ -204,12 +218,13 @@ public class CropPlot : MonoBehaviour
         if (!PlantedCrop.HasValue)
             return;
 
+        ProductType crop = PlantedCrop.Value;
         State = CropState.Ready;
 
         statusIndicator.SetActive(false);
         SetActive(grassVisual, false);
 
-        switch (PlantedCrop.Value)
+        switch (crop)
         {
             case ProductType.Carrot:
                 SetActive(readyCarrot, true);
@@ -224,7 +239,9 @@ public class CropPlot : MonoBehaviour
                 break;
         }
 
-        Debug.Log($"{PlantedCrop.Value} is ready to harvest.");
+        Debug.Log($"{crop} is ready to harvest.");
+
+        OnCropReady?.Invoke(this, crop);
     }
 
     private void Harvest()
@@ -236,19 +253,21 @@ public class CropPlot : MonoBehaviour
             return;
         }
 
-        // All vegetables on this plot count as one crate.
-        if (!playerInventory.TryAdd(PlantedCrop.Value))
+        ProductType crop = PlantedCrop.Value;
+
+        if (!playerInventory.TryAdd(crop))
             return;
 
         SetActive(readyCarrot, false);
         SetActive(readyTomato, false);
         SetActive(readyOnion, false);
 
-        // Allow planting again after harvesting.
         PlantedCrop = null;
         State = CropState.Empty;
 
-        Debug.Log("Crop harvested. Plot is ready for planting.");
+        Debug.Log($"{crop} harvested. Plot is ready for planting.");
+
+        OnCropHarvested?.Invoke(this, crop);
     }
 
     private void SetActive(GameObject obj, bool active)

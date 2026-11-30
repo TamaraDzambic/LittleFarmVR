@@ -1,4 +1,5 @@
 
+using System;
 using System.Collections;
 using TMPro;
 using UnityEngine;
@@ -14,8 +15,11 @@ public class ChickenController : MonoBehaviour
     }
 
     [Header("Food and eggs")]
-    [SerializeField] private GameObject[] foodVisuals = new GameObject[6];
-    [SerializeField] private GameObject[] eggVisuals = new GameObject[6];
+    [SerializeField]
+    private GameObject[] foodVisuals = new GameObject[6];
+
+    [SerializeField]
+    private GameObject[] eggVisuals = new GameObject[6];
 
     [Header("Status")]
     [SerializeField] private GameObject statusIndicator;
@@ -26,6 +30,10 @@ public class ChickenController : MonoBehaviour
     [SerializeField] private float productionTime = 10f;
 
     public ChickenState State { get; private set; }
+
+    public event Action OnFed;
+    public event Action OnEggsReady;
+    public event Action OnEggsCollected;
 
     private void Start()
     {
@@ -42,6 +50,9 @@ public class ChickenController : MonoBehaviour
             return;
 
         State = ChickenState.Feeding;
+
+        OnFed?.Invoke();
+
         StartCoroutine(ProduceEggs());
     }
 
@@ -58,30 +69,37 @@ public class ChickenController : MonoBehaviour
         }
 
         State = ChickenState.Producing;
+
         float remaining = productionTime;
 
         while (remaining > 0f)
         {
-            UpdateStatus($"Eggs in {Mathf.CeilToInt(remaining)}s");
+            UpdateStatus(
+                $"Eggs in {Mathf.CeilToInt(remaining)}s"
+            );
 
             remaining -= Time.deltaTime;
             yield return null;
         }
 
-        // Replace food with eggs after production.
         SetVisuals(foodVisuals, false);
         SetVisuals(eggVisuals, true);
 
         State = ChickenState.Ready;
         UpdateStatus("Eggs ready");
+
+        OnEggsReady?.Invoke();
     }
 
     public bool TryCollect(ProductInventory inventory)
     {
-        if (State != ChickenState.Ready || inventory == null)
+        if (State != ChickenState.Ready ||
+            inventory == null)
+        {
             return false;
+        }
 
-        // Six eggs occupy one inventory slot.
+        // Six visual eggs occupy one inventory slot.
         if (!inventory.TryAdd(ProductType.Egg))
             return false;
 
@@ -91,10 +109,15 @@ public class ChickenController : MonoBehaviour
         UpdateStatus("Need feeding");
 
         Debug.Log("Collected 6 eggs.");
+
+        OnEggsCollected?.Invoke();
+
         return true;
     }
 
-    private void SetVisuals(GameObject[] visuals, bool visible)
+    private void SetVisuals(
+        GameObject[] visuals,
+        bool visible)
     {
         foreach (GameObject visual in visuals)
         {

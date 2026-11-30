@@ -24,8 +24,11 @@ public class OrderHUD : MonoBehaviour
     [SerializeField] private Sprite eggIcon;
 
     [Header("Animation")]
-    [SerializeField, Min(0.01f)] private float slideDuration = 0.5f;
-    [SerializeField] private float extraOffscreenDistance = 30f;
+    [SerializeField, Min(0.01f)]
+    private float slideDuration = 0.5f;
+
+    [SerializeField]
+    private float extraOffscreenDistance = 30f;
 
     private Vector2 visiblePosition;
     private Coroutine animationCoroutine;
@@ -47,15 +50,12 @@ public class OrderHUD : MonoBehaviour
         orderManager.OnOrderStarted += ShowOrder;
         orderManager.OnOrderUpdated += UpdateOrder;
         orderManager.OnOrderCompleted += HideOrder;
-    }
+        orderManager.OnOrderCancelled += CancelOrder;
 
-    private void Start()
-    {
-        if (orderManager != null &&
-            orderManager.ActiveOrder != null)
-        {
+        // Also handle an order that was created
+        // while this HUD was inactive.
+        if (orderManager.ActiveOrder != null)
             ShowOrder(orderManager.ActiveOrder);
-        }
     }
 
     private void OnDisable()
@@ -66,15 +66,15 @@ public class OrderHUD : MonoBehaviour
         orderManager.OnOrderStarted -= ShowOrder;
         orderManager.OnOrderUpdated -= UpdateOrder;
         orderManager.OnOrderCompleted -= HideOrder;
+        orderManager.OnOrderCancelled -= CancelOrder;
     }
 
     private void ShowOrder(CustomerOrder order)
     {
-        if (orderPanel == null)
+        if (orderPanel == null || order == null)
             return;
 
         UpdateOrder(order);
-
         StopCurrentAnimation();
 
         orderPanel.gameObject.SetActive(true);
@@ -144,6 +144,20 @@ public class OrderHUD : MonoBehaviour
         );
     }
 
+    private void CancelOrder(CustomerOrder order)
+    {
+        if (orderPanel == null)
+            return;
+
+        StopCurrentAnimation();
+
+        // Skip should remove Order #0 immediately.
+        orderPanel.anchoredPosition = GetHiddenPosition();
+        orderPanel.gameObject.SetActive(false);
+
+        Debug.Log($"Order #{order.Number} removed from HUD.");
+    }
+
     private Vector2 GetHiddenPosition()
     {
         float panelWidth = orderPanel.rect.width;
@@ -154,7 +168,9 @@ public class OrderHUD : MonoBehaviour
         );
     }
 
-    private IEnumerator SlideTo(Vector2 target, bool hideAfter)
+    private IEnumerator SlideTo(
+        Vector2 target,
+        bool hideAfter)
     {
         Vector2 start = orderPanel.anchoredPosition;
         float elapsed = 0f;
@@ -163,7 +179,10 @@ public class OrderHUD : MonoBehaviour
         {
             elapsed += Time.unscaledDeltaTime;
 
-            float t = Mathf.Clamp01(elapsed / slideDuration);
+            float t = Mathf.Clamp01(
+                elapsed / slideDuration
+            );
+
             t = t * t * (3f - 2f * t);
 
             orderPanel.anchoredPosition =

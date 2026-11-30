@@ -1,4 +1,3 @@
-aj sredi ceo 
 using UnityEngine;
 
 public class PlantingMenu : MonoBehaviour
@@ -140,4 +139,5 @@ public class PlantingMenu : MonoBehaviour
         if (Instance == this)
             Instance = null;
     }
+
 }

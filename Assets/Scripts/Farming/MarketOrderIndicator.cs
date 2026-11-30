@@ -8,11 +8,7 @@ public class MarketOrderIndicator : MonoBehaviour
 
     private void Start()
     {
-        if (farmerIcon != null)
-            farmerIcon.SetActive(
-                orderManager != null &&
-                orderManager.ActiveOrder != null
-            );
+        UpdateIndicator();
     }
 
     private void OnEnable()
@@ -22,6 +18,9 @@ public class MarketOrderIndicator : MonoBehaviour
 
         orderManager.OnOrderStarted += ShowIndicator;
         orderManager.OnOrderCompleted += HideIndicator;
+        orderManager.OnOrderCancelled += HideIndicator;
+
+        UpdateIndicator();
     }
 
     private void OnDisable()
@@ -31,6 +30,18 @@ public class MarketOrderIndicator : MonoBehaviour
 
         orderManager.OnOrderStarted -= ShowIndicator;
         orderManager.OnOrderCompleted -= HideIndicator;
+        orderManager.OnOrderCancelled -= HideIndicator;
+    }
+
+    private void UpdateIndicator()
+    {
+        if (farmerIcon == null)
+            return;
+
+        farmerIcon.SetActive(
+            orderManager != null &&
+            orderManager.ActiveOrder != null
+        );
     }
 
     private void ShowIndicator(CustomerOrder order)
