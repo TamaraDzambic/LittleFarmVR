@@ -13,7 +13,14 @@ public class OnRailsMovement : MonoBehaviour
     [SerializeField, Min(0.01f)]
     private float stoppingDistance = 0.05f;
 
-    [Header("Manual movement")]
+    [Header("Comfort")]
+    [SerializeField, Min(0.1f)]
+    private float acceleration = 2.0f;
+
+    [SerializeField, Min(0.1f)]
+    private float deceleration = 3.0f;
+
+    [Header("Manual Movement")]
     [SerializeField] private LookToWalk lookToWalk;
     [SerializeField] private PhoneMovement phoneMovement;
 
@@ -21,6 +28,7 @@ public class OnRailsMovement : MonoBehaviour
     private Coroutine movementCoroutine;
 
     public bool IsMoving { get; private set; }
+    public float CurrentSpeed { get; private set; }
 
     private void Awake()
     {
@@ -43,6 +51,8 @@ public class OnRailsMovement : MonoBehaviour
         DisableManualMovement();
 
         IsMoving = true;
+        CurrentSpeed = 0f;
+
         movementCoroutine = StartCoroutine(
             FollowPath(waypoints, onComplete)
         );
@@ -75,17 +85,42 @@ public class OnRailsMovement : MonoBehaviour
                 if (distance <= stoppingDistance)
                     break;
 
+                // Slow down as the player approaches a waypoint.
+                float brakingSpeed = Mathf.Sqrt(
+                    2f * deceleration * distance
+                );
+
+                float targetSpeed = Mathf.Min(
+                    movementSpeed,
+                    brakingSpeed
+                );
+
+                float speedChange =
+                    targetSpeed < CurrentSpeed
+                        ? deceleration
+                        : acceleration;
+
+                CurrentSpeed = Mathf.MoveTowards(
+                    CurrentSpeed,
+                    targetSpeed,
+                    speedChange * Time.fixedDeltaTime
+                );
+
                 Vector3 nextPosition = Vector3.MoveTowards(
                     rb.position,
                     target,
-                    movementSpeed * Time.fixedDeltaTime
+                    CurrentSpeed * Time.fixedDeltaTime
                 );
 
                 rb.MovePosition(nextPosition);
             }
+
+            // The player has reached this waypoint.
+            CurrentSpeed = 0f;
         }
 
         IsMoving = false;
+        CurrentSpeed = 0f;
         movementCoroutine = null;
 
         Debug.Log("OnRailsMovement: Route completed.");
@@ -102,6 +137,7 @@ public class OnRailsMovement : MonoBehaviour
         }
 
         IsMoving = false;
+        CurrentSpeed = 0f;
     }
 
     private void DisableManualMovement()
@@ -110,7 +146,6 @@ public class OnRailsMovement : MonoBehaviour
         {
             lookToWalk.enabled = false;
 
-            // Stop the walking sound when automatic movement begins.
             AudioSource walkingAudio =
                 lookToWalk.GetComponent<AudioSource>();
 
