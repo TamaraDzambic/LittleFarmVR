@@ -21,9 +21,22 @@ public class MarketDropOff : MonoBehaviour
         ProductInventory inventory =
             other.GetComponentInParent<ProductInventory>();
 
-        if (inventory == null || inventory.Count == 0)
+        if (inventory == null ||
+            inventory.Count == 0 ||
+            marketStorage == null)
+        {
             return;
+        }
+
+        int itemsBefore = inventory.Count;
 
         inventory.DeliverAll(marketStorage);
+
+        // Play once if at least one item was delivered.
+        if (inventory.Count < itemsBefore &&
+            AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayItemDeposit();
+        }
     }
 }

@@ -33,6 +33,12 @@ public class VRPauseMenuGaze : MonoBehaviour
         {
             ClearSelection();
             currentButton = hoveredButton;
+
+            if (currentButton != null &&
+                AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayButtonSelect();
+            }
         }
 
         if (currentButton == null || activated)
@@ -51,7 +57,12 @@ public class VRPauseMenuGaze : MonoBehaviour
 
         VRGazeButton selectedButton = currentButton;
 
-        Debug.Log($"VR gaze selected: {selectedButton.name}");
+        Debug.Log(
+            $"VR gaze selected: {selectedButton.name}"
+        );
+
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.PlayButtonClick();
 
         selectedButton.Button.onClick.Invoke();
     }

@@ -17,6 +17,7 @@ public class TutorialLookToSkip : MonoBehaviour
     private float dwellTime = 1.5f;
 
     private float lookTimer;
+    private bool isLookingUp;
 
     private void OnEnable()
     {
@@ -49,6 +50,15 @@ public class TutorialLookToSkip : MonoBehaviour
             return;
         }
 
+        // Play selection sound once when looking up.
+        if (!isLookingUp)
+        {
+            isLookingUp = true;
+
+            if (AudioManager.Instance != null)
+                AudioManager.Instance.PlayButtonSelect();
+        }
+
         lookTimer += Time.unscaledDeltaTime;
 
         float progress = Mathf.Clamp01(
@@ -61,13 +71,19 @@ public class TutorialLookToSkip : MonoBehaviour
         if (progress < 1f)
             return;
 
+        // Play click sound when the gaze activation completes.
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.PlayButtonClick();
+
         ResetProgress();
+
         tutorialManager.SkipTutorial();
     }
 
     private void ResetProgress()
     {
         lookTimer = 0f;
+        isLookingUp = false;
 
         if (progressFill != null)
             progressFill.fillAmount = 0f;

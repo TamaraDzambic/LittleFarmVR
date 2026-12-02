@@ -17,6 +17,7 @@ public class VRPauseLookTrigger : MonoBehaviour
     private float dwellTime = 1.5f;
 
     private float lookTimer;
+    private bool isLookingUp;
 
     private void OnEnable()
     {
@@ -44,6 +45,15 @@ public class VRPauseLookTrigger : MonoBehaviour
             return;
         }
 
+        // Play the selection sound once when looking up.
+        if (!isLookingUp)
+        {
+            isLookingUp = true;
+
+            if (AudioManager.Instance != null)
+                AudioManager.Instance.PlayButtonSelect();
+        }
+
         lookTimer += Time.unscaledDeltaTime;
 
         float progress = Mathf.Clamp01(
@@ -56,6 +66,10 @@ public class VRPauseLookTrigger : MonoBehaviour
         if (progress < 1f)
             return;
 
+        // Play the click only when the dwell completes.
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.PlayButtonClick();
+
         ResetProgress();
 
         pauseManager.PauseGame();
@@ -64,6 +78,7 @@ public class VRPauseLookTrigger : MonoBehaviour
     private void ResetProgress()
     {
         lookTimer = 0f;
+        isLookingUp = false;
 
         if (progressFill != null)
             progressFill.fillAmount = 0f;

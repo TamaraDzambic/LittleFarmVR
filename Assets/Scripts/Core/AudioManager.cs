@@ -1,122 +1,136 @@
-/*
- * Copyright (c) 2026 Vasilije Bursać. All rights reserved.
- *
- * Project: Mobile VR demo with Google Cardboard SDK
- * Course:  Virtual Reality Systems
- *          Faculty of Technical Sciences, University of Novi Sad
- *
- * This file is original code written by the author as teaching
- * material for the course above.
- *
- * Students enrolled in the course may use, modify and extend this
- * code for learning purposes and for completing their academic
- * assignments and projects. This notice must be retained in all
- * copies and modified versions.
- *
- * Republishing or redistributing this code, in original or modified
- * form, as standalone educational material, tutorials or teaching
- * resources is not permitted without prior explicit written
- * permission from the author. Presenting the original implementation
- * as one's own work is not permitted.
- *
- * Third-party components (e.g. the Google Cardboard SDK) are not
- * covered by this notice and remain subject to their respective
- * authorship, copyright and licensing terms.
- * 
- * For permission requests or to report misuse, contact:
- * vasilijebursac@uns.ac.rs
- */
 
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
-public class AudioManager : PersistentSingleton<AudioManager>
+public class AudioManager : MonoBehaviour
 {
-    [SerializeField] private AudioSource musicAudioSource;
-    [SerializeField] private AudioSource effectsAudioSource;
+    public static AudioManager Instance { get; private set; }
 
-    public void PlaySound(AudioClip audioClip)
+    [Header("Audio Sources")]
+    [SerializeField] private AudioSource musicSource;
+    [SerializeField] private AudioSource ambienceSource;
+    [SerializeField] private AudioSource sfxSource;
+
+    [Header("Background")]
+    [SerializeField] private AudioClip backgroundMusic;
+    [SerializeField] private AudioClip farmAmbience;
+
+    [Header("Chicken Ambience")]
+    [SerializeField] private ChickenAmbientSound chickenAmbientSound;
+
+    [Header("UI")]
+    [SerializeField] private AudioClip buttonSelect;
+    [SerializeField] private AudioClip buttonClick;
+
+    [Header("Orders")]
+    [SerializeField] private AudioClip newOrder;
+    [SerializeField] private AudioClip orderCompleted;
+
+    [Header("Tools")]
+    [SerializeField] private AudioClip toolPickup;
+    [SerializeField] private AudioClip toolDrop;
+
+    [Header("Items")]
+    [SerializeField] private AudioClip itemPickup;
+    [SerializeField] private AudioClip itemDeposit;
+
+    [Header("Farming")]
+    [SerializeField] private AudioClip planting;
+    [SerializeField] private AudioClip watering;
+    [SerializeField] private AudioClip feeding;
+    [SerializeField] private AudioClip eggCollection;
+
+    [Header("Volume")]
+    [SerializeField, Range(0f, 1f)]
+    private float musicVolume = 0.2f;
+
+    [SerializeField, Range(0f, 1f)]
+    private float ambienceVolume = 0.3f;
+
+    [SerializeField, Range(0f, 1f)]
+    private float sfxVolume = 0.7f;
+
+    private void Awake()
     {
-        effectsAudioSource.PlayOneShot(audioClip);
-    }
-
-    public void PlaySound(AudioClip audioClip, float volume)
-    {
-        effectsAudioSource.PlayOneShot(audioClip, volume);
-    }
-
-    public void PlayRandomSound(AudioClip[] audioClips)
-    {
-        int randomAudioClipIndex = Random.Range(0, audioClips.Length);
-        AudioClip audioClip = audioClips[randomAudioClipIndex];
-        effectsAudioSource.PlayOneShot(audioClip);
-    }
-
-    public void PlayRandomSound(AudioClip[] audioClips, float volume)
-    {
-        int randomAudioClipIndex = Random.Range(0, audioClips.Length);
-        AudioClip audioClip = audioClips[randomAudioClipIndex];
-        effectsAudioSource.PlayOneShot(audioClip, volume);
-    }
-
-    public void PlayMusic(AudioClip audioClip, float volume)
-    {
-        if (musicAudioSource.clip == audioClip)
-            return;
-
-        musicAudioSource.Stop();
-        musicAudioSource.clip = audioClip;
-        musicAudioSource.volume = volume;
-        musicAudioSource.Play();
-    }
-
-    public void PauseMusic()
-    {
-        musicAudioSource.Pause();
-    }
-
-    public void StopMusic()
-    {
-        musicAudioSource.Stop();
-    }
-
-    public void ToggleMusic()
-    {
-        musicAudioSource.mute = !musicAudioSource.mute;
-    }
-
-    public void ToggleEffects()
-    {
-        effectsAudioSource.mute = !effectsAudioSource.mute;
-    }
-
-    public void ChangeMasterVolume(float volume)
-    {
-        AudioListener.volume = volume;
-    }
-
-    public void ChangeMusicVolume(float volume)
-    {
-        musicAudioSource.volume = volume;
-    }
-
-    public void ChangeEffectsVolume(float volume)
-    {
-        effectsAudioSource.volume = volume;
-    }
-
-    public float CalculateVolumeByCollisionForce(float collisionForce, float forceThreshold)
-    {
-        float volume = 1;
-
-        if (collisionForce <= forceThreshold)
+        if (Instance != null && Instance != this)
         {
-            volume = collisionForce / forceThreshold;
+            Destroy(gameObject);
+            return;
         }
 
-        Debug.Log("Volume: " + volume);
+        Instance = this;
 
-        return volume;
+        ConfigureSource(musicSource, musicVolume, true);
+        ConfigureSource(ambienceSource, ambienceVolume, true);
+        ConfigureSource(sfxSource, sfxVolume, false);
+    }
+
+    private void ConfigureSource(
+        AudioSource source,
+        float volume,
+        bool loop)
+    {
+        if (source == null)
+            return;
+
+        source.playOnAwake = false;
+        source.loop = loop;
+        source.spatialBlend = 0f;
+        source.volume = volume;
+    }
+
+    // Called when the player starts the game.
+    public void StartBackgroundAudio()
+    {
+        if (musicSource != null &&
+            backgroundMusic != null &&
+            !musicSource.isPlaying)
+        {
+            musicSource.clip = backgroundMusic;
+            musicSource.Play();
+        }
+
+        if (ambienceSource != null &&
+            farmAmbience != null &&
+            !ambienceSource.isPlaying)
+        {
+            ambienceSource.clip = farmAmbience;
+            ambienceSource.Play();
+        }
+
+        if (chickenAmbientSound != null)
+        {
+            chickenAmbientSound.enabled = true;
+        }
+    }
+
+    private void PlaySFX(AudioClip clip)
+    {
+        if (clip == null || sfxSource == null)
+            return;
+
+        sfxSource.PlayOneShot(clip);
+    }
+
+    public void PlayButtonSelect() => PlaySFX(buttonSelect);
+    public void PlayButtonClick() => PlaySFX(buttonClick);
+
+    public void PlayNewOrder() => PlaySFX(newOrder);
+    public void PlayOrderCompleted() => PlaySFX(orderCompleted);
+
+    public void PlayToolPickup() => PlaySFX(toolPickup);
+    public void PlayToolDrop() => PlaySFX(toolDrop);
+
+    public void PlayItemPickup() => PlaySFX(itemPickup);
+    public void PlayItemDeposit() => PlaySFX(itemDeposit);
+
+    public void PlayPlanting() => PlaySFX(planting);
+    public void PlayWatering() => PlaySFX(watering);
+    public void PlayFeeding() => PlaySFX(feeding);
+    public void PlayEggCollection() => PlaySFX(eggCollection);
+
+    private void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;
     }
 }
