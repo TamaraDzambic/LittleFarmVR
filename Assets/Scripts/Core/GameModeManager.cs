@@ -98,6 +98,10 @@ public class GameModeManager : MonoBehaviour
         else
             farmModeController.StartPhoneMode();
 
+        // Start music and farm ambience only when gameplay begins.
+        if (AudioManager.Instance != null)
+            AudioManager.Instance.StartBackgroundAudio();
+
         if (gamePauseManager != null)
             gamePauseManager.OnGameStarted(SelectedMode);
 
