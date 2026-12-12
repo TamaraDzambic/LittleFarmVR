@@ -244,6 +244,22 @@ public class GamePauseManager : MonoBehaviour
         StartCoroutine(ReloadScene());
     }
 
+    // Closes the whole application.
+    // Exit (ExitToMenu) only returns to the main menu.
+    public void QuitGame()
+    {
+        if (reloadingScene)
+            return;
+
+        Debug.Log("Quitting application.");
+
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
+    }
+
     private void PositionVRPauseMenu()
     {
         if (vrCamera == null || pausePanelVR == null)

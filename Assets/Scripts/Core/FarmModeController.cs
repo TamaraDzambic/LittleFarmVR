@@ -95,7 +95,11 @@ public class FarmModeController : MonoBehaviour
         Debug.Log("Phone mode started.");
     }
 
-    public void StartVRMode()
+    // onStarted is invoked after Cardboard XR started successfully,
+    // onFailed if XR initialization failed.
+    public void StartVRMode(
+        System.Action onStarted = null,
+        System.Action onFailed = null)
     {
         if (startingVR || vrActive)
             return;
@@ -104,7 +108,7 @@ public class FarmModeController : MonoBehaviour
         tutorialRailActive = false;
 
 #if UNITY_ANDROID && !UNITY_EDITOR
-        StartCoroutine(EnableVR());
+        StartCoroutine(EnableVR(onStarted, onFailed));
 #else
         // Simulate VR movement in Unity Editor.
         lookToWalk.enabled = true;
@@ -120,6 +124,8 @@ public class FarmModeController : MonoBehaviour
         SetHUDVisibility(false, true);
 
         Debug.Log("VR simulation started in Unity Editor.");
+
+        onStarted?.Invoke();
 #endif
     }
 
@@ -230,7 +236,9 @@ public class FarmModeController : MonoBehaviour
     }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
-    private IEnumerator EnableVR()
+    private IEnumerator EnableVR(
+        System.Action onStarted,
+        System.Action onFailed)
     {
         startingVR = true;
 
@@ -243,6 +251,7 @@ public class FarmModeController : MonoBehaviour
         {
             Debug.LogError("XR Manager not found.");
             startingVR = false;
+            onFailed?.Invoke();
             yield break;
         }
 
@@ -256,6 +265,7 @@ public class FarmModeController : MonoBehaviour
             );
 
             startingVR = false;
+            onFailed?.Invoke();
             yield break;
         }
 
@@ -282,6 +292,8 @@ public class FarmModeController : MonoBehaviour
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
 
         Debug.Log("Cardboard VR started.");
+
+        onStarted?.Invoke();
     }
 #endif
 
