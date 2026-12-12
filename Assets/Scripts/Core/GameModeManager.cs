@@ -30,6 +30,9 @@ public class GameModeManager : MonoBehaviour
     [Header("Tutorial")]
     [SerializeField] private TutorialManager tutorialManager;
 
+    [Header("VR Safety")]
+    [SerializeField] private VRSafetyScreen vrSafetyScreen;
+
     private static bool restartRequested;
     private static GameMode restartMode;
 
@@ -69,7 +72,10 @@ public class GameModeManager : MonoBehaviour
             yield return null;
 
             SelectMode(mode);
-            StartGame();
+
+            // Restart keeps the selected mode and skips the
+            // safety screen, which was already confirmed.
+            BeginGame();
         }
     }
 
@@ -91,13 +97,54 @@ public class GameModeManager : MonoBehaviour
         if (IsGameStarted)
             return;
 
+        // VR: show the safety guidelines and the headset
+        // countdown before Cardboard XR is started.
+        if (SelectedMode == GameMode.VR && vrSafetyScreen != null)
+        {
+            if (vrSafetyScreen.IsOpen)
+                return;
+
+            vrSafetyScreen.Show(BeginGame);
+            return;
+        }
+
+        BeginGame();
+    }
+
+    private void BeginGame()
+    {
+        if (IsGameStarted)
+            return;
+
         IsGameStarted = true;
 
         if (SelectedMode == GameMode.VR)
-            farmModeController.StartVRMode();
+        {
+            // The tutorial starts only after XR started successfully.
+            farmModeController.StartVRMode(
+                OnGameplayReady,
+                OnVRStartFailed
+            );
+        }
         else
+        {
             farmModeController.StartPhoneMode();
+            OnGameplayReady();
+        }
+    }
 
+    private void OnVRStartFailed()
+    {
+        // Let the player choose again instead of leaving
+        // the menu without a response.
+        IsGameStarted = false;
+
+        if (mainMenuPanel != null)
+            mainMenuPanel.SetActive(true);
+    }
+
+    private void OnGameplayReady()
+    {
         // Start music and farm ambience only when gameplay begins.
         if (AudioManager.Instance != null)
             AudioManager.Instance.StartBackgroundAudio();

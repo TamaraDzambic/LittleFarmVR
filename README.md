@@ -108,7 +108,7 @@ Audio features include:
 
 ## Technologies
 
-- **Game engine:** Unity 2021.3.16f1
+- **Game engine:** Unity 2022.3.15f1
 - **Programming language:** C#
 - **VR SDK:** Google Cardboard XR Plugin
 - **Target platform:** Android
@@ -119,7 +119,7 @@ Audio features include:
 
 1. Clone the repository.
 2. Open the project using Unity Hub.
-3. Select Unity Editor version `2021.3.16f1`.
+3. Select Unity Editor version `2022.3.15f1`.
 4. Open the project's main scene.
 5. Run the game in the Unity Editor or build it for Android.
 6. Select VR or Phone mode from the main menu.
